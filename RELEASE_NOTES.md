@@ -31,3 +31,9 @@ Mac: เปิด DMG แล้วลาก iCapture ไปไว้ใน Appli
 ปุ่มลัดแคปเริ่มต้น: **Ctrl + Alt + Shift + S** บน Windows / **⌘ + Option + Shift + S** บน Mac เปลี่ยนปุ่มลัดได้ในแอป
 
 หากมีตัวเก่าเปิดอยู่ ให้เลือก **ออกจาก iCapture** จาก Tray / Menu Bar ก่อนเปิดตัวใหม่
+
+## GIF สาธิตการใช้งาน
+
+![จำลองการแคป แต่งภาพ และคัดลอกไปวางด้วย iCapture](https://raw.githubusercontent.com/phanupongm/icapture/main/docs/media/icapture-demo.gif)
+
+[ดาวน์โหลด GIF](https://github.com/phanupongm/icapture/releases/download/v1.0.7/icapture-demo.gif) · ประมาณ 25 วินาที ใช้หน้าตาแอปจริงและข้อมูลสมมติ ไม่มีการส่งข้อความจริง

@@ -9,13 +9,15 @@
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
     "test:smoke": "electron . --smoke-test",
+    "demo:gif": "electron scripts/demo/generate.cjs",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
     "pack": "electron-builder --dir"
   },
   "devDependencies": {
     "electron": "^42.0.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "gifenc": "^1.0.3"
   },
   "engines": {
     "node": ">=22.12.0"

@@ -2,6 +2,12 @@
 
 แอปจับภาพหน้าจอสำหรับ Windows และ macOS: ลากครอป → วาดกรอบ / เขียน / ใส่ข้อความ → คัดลอกไปวางหรือบันทึก PNG ไม่ต้องสร้างไฟล์ก่อน ไม่มีเซิร์ฟเวอร์ ไม่มีการอัปโหลดภาพ
 
+## ตัวอย่างการใช้งาน
+
+![สาธิตการใช้งาน iCapture: ครอป วาด ไฮไลท์ เบลอ และคัดลอกไปวาง](docs/media/icapture-demo.gif)
+
+GIF จำลองประมาณ 25 วินาที ใช้หน้าตาแอปจริงกับข้อมูลสมมติ: เลือกพื้นที่ → วาดกรอบ/ลูกศร → ไฮไลท์ด้วยปากกา → เบลอข้อมูล → Ctrl+C แล้ววางในแชตจำลอง ไม่มีการส่งข้อความจริง
+
 ## ดาวน์โหลดตัวติดตั้ง
 
 ดาวน์โหลดจาก [GitHub Releases](https://github.com/phanupongm/icapture/releases/latest) ได้โดยไม่ต้องติดตั้ง Node.js:
@@ -100,6 +106,14 @@ npm run dist:mac
 ไฟล์อยู่ใน `dist/` ให้ build บนระบบปลายทาง หรือใช้ GitHub Actions ที่เตรียมไว้ใน `.github/workflows/build.yml` แล้วดาวน์โหลด artifacts เมื่อ push tag `v` ตามด้วยเวอร์ชันที่ตรงกับ `package.json` workflow จะ build Windows/macOS ตรวจไฟล์ครบทั้งสี่ สร้าง SHA-256 แล้วเผยแพร่ GitHub Release อัตโนมัติ
 
 ไฟล์ build ยังไม่ได้ลงลายเซ็นดิจิทัล Windows อาจแสดง SmartScreen และ macOS อาจต้องเปิดผ่านคลิกขวา → Open หรือ Privacy & Security → Open Anyway บนเครื่องที่เชื่อถือซอร์สนี้ การเผยแพร่ทั่วไปบน Mac ต้องตั้ง Apple Developer signing/notarization เพิ่มเติม
+
+## สร้าง GIF สาธิตอีกครั้ง
+
+```sh
+npm run demo:gif
+```
+
+ไฟล์อยู่ที่ `docs/media/icapture-demo.gif` สคริปต์ใน `scripts/demo/` เรนเดอร์แอปแบบ offscreen ด้วยข้อมูลสมมติ ไม่จับหน้าจอส่วนตัว ไม่เปลี่ยน Clipboard และไม่ส่งข้อความจริง เฟรม PNG สำหรับตรวจงานอยู่ใน `.test-artifacts/demo-frames/` และไม่ถูกนำขึ้น Git
 
 ## ตรวจสอบ
 
