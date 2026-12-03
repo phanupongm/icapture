@@ -2,6 +2,16 @@
 
 แอปจับภาพหน้าจอสำหรับ Windows และ macOS: ลากครอป → วาดกรอบ / เขียน / ใส่ข้อความ → คัดลอกไปวางหรือบันทึก PNG ไม่ต้องสร้างไฟล์ก่อน ไม่มีเซิร์ฟเวอร์ ไม่มีการอัปโหลดภาพ
 
+## ดาวน์โหลดตัวติดตั้ง
+
+ดาวน์โหลดจาก [GitHub Releases](https://github.com/phanupongm/icapture/releases/latest) ได้โดยไม่ต้องติดตั้ง Node.js:
+
+- **Windows:** เลือกไฟล์ `iCapture-Setup-...-Windows-x64.exe` สำหรับติดตั้ง หรือ `iCapture-Portable-...-Windows-x64.exe` สำหรับเปิดใช้ทันที
+- **Mac Apple Silicon:** เลือก `iCapture-...-macOS-arm64.dmg`
+- **Mac Intel:** เลือก `iCapture-...-macOS-x64.dmg`
+
+บน Mac เปิด DMG แล้วลาก iCapture ไปไว้ใน Applications ดูวิธีอนุญาต Screen Recording และการเปิดแอปที่ยังไม่ได้เซ็นด้านล่าง ทุก Release มี `SHA256SUMS.txt` สำหรับตรวจสอบไฟล์
+
 ## ติดตั้งหรือเปิดใช้บน Windows
 
 หากดาวน์โหลดซอร์สจาก GitHub โฟลเดอร์ `dist` จะยังไม่มีไฟล์แอป ให้ติดตั้ง dependencies และสร้างไฟล์ด้วย `npm ci` แล้ว `npm run dist:win` ก่อนใช้ `.bat` หรือใช้ `npm start` เพื่อเปิดจากซอร์สโดยตรง ดูวิธีสร้างสำหรับ Windows/macOS ด้านล่าง
@@ -87,7 +97,7 @@ npm run dist:win
 npm run dist:mac
 ```
 
-ไฟล์อยู่ใน `dist/` ให้ build บนระบบปลายทาง หรือใช้ GitHub Actions ที่เตรียมไว้ใน `.github/workflows/build.yml` แล้วดาวน์โหลด artifacts
+ไฟล์อยู่ใน `dist/` ให้ build บนระบบปลายทาง หรือใช้ GitHub Actions ที่เตรียมไว้ใน `.github/workflows/build.yml` แล้วดาวน์โหลด artifacts เมื่อ push tag `v` ตามด้วยเวอร์ชันที่ตรงกับ `package.json` workflow จะ build Windows/macOS ตรวจไฟล์ครบทั้งสี่ สร้าง SHA-256 แล้วเผยแพร่ GitHub Release อัตโนมัติ
 
 ไฟล์ build ยังไม่ได้ลงลายเซ็นดิจิทัล Windows อาจแสดง SmartScreen และ macOS อาจต้องเปิดผ่านคลิกขวา → Open หรือ Privacy & Security → Open Anyway บนเครื่องที่เชื่อถือซอร์สนี้ การเผยแพร่ทั่วไปบน Mac ต้องตั้ง Apple Developer signing/notarization เพิ่มเติม
 

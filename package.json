@@ -41,11 +41,16 @@
       ]
     },
     "nsis": {
+      "artifactName": "iCapture-Setup-${version}-Windows-${arch}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true
     },
+    "portable": {
+      "artifactName": "iCapture-Portable-${version}-Windows-${arch}.${ext}"
+    },
     "mac": {
+      "artifactName": "iCapture-${version}-macOS-${arch}.${ext}",
       "category": "public.app-category.utilities",
       "target": [
         {

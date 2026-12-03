@@ -1,6 +1,7 @@
 @echo off
 setlocal DisableDelayedExpansion
-set "installer=%~dp0dist\iCapture Setup 1.0.7.exe"
+set "installer=%~dp0dist\iCapture-Setup-1.0.7-Windows-x64.exe"
+if not exist "%installer%" set "installer=%~dp0dist\iCapture Setup 1.0.7.exe"
 if not exist "%installer%" (
   echo Installer not found: "%installer%"
   echo Keep this BAT file beside the dist folder.

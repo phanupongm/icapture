@@ -3,6 +3,7 @@ node_modules/
 .electron-cache/
 .builder-cache/
 .test-artifacts/
+.tools/
 dist/
 *.log
 .DS_Store

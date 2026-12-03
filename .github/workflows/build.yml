@@ -1,34 +1,90 @@
-name: Build desktop apps
+name: Build and release desktop apps
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
+    name: Build ${{ matrix.os }}
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
+      - name: Check release version
+        run: node -e "if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== 'v' + require('./package.json').version) process.exit(1)"
       - run: npm ci
       - run: npm test
-      - run: npm run dist:win
+      - name: Package Windows installer and portable app
         if: runner.os == 'Windows'
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - run: npm run dist:mac
+        run: npm run dist:win -- --publish never
+      - name: Package macOS Apple Silicon and Intel
         if: runner.os == 'macOS'
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v4
+        run: npm run dist:mac -- --publish never
+      - uses: actions/upload-artifact@v7
         with:
           name: iCapture-${{ runner.os }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
           path: |
             dist/*.exe
             dist/*.dmg
+
+  release:
+    name: Publish verified installers
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: iCapture-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify all four installers and generate SHA-256 checksums
+        run: node scripts/verify-release.cjs release-assets
+      - name: Publish complete GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --json isDraft > release-state.json 2>/dev/null; then
+            node -e "if (!require('./release-state.json').isDraft) throw new Error('Release is already published; refusing to overwrite it')"
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "iCapture ${RELEASE_TAG#v}" --notes-file RELEASE_NOTES.md
+          fi
+          gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --latest
