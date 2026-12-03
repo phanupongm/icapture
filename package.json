@@ -1,0 +1,64 @@
+{
+  "name": "icapture",
+  "version": "1.0.7",
+  "description": "จับภาพ เลือกพื้นที่ คัดลอกและบันทึกบน Windows และ macOS",
+  "main": "src/main.cjs",
+  "author": "iCapture",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "test:smoke": "electron . --smoke-test",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "pack": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "^42.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "overrides": {
+    "minimatch": "^11.0.8",
+    "tar": "^8.0.2"
+  },
+  "build": {
+    "appId": "com.icapture.desktop",
+    "productName": "iCapture",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "NSScreenCaptureUsageDescription": "iCapture ต้องการเข้าถึงหน้าจอเพื่อจับภาพพื้นที่ที่คุณเลือก"
+      }
+    }
+  }
+}
