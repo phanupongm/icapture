@@ -1,4 +1,4 @@
-# iCapture 1.0.9
+# iCapture 1.0.10
 
 จับภาพ ครอป แต่งภาพ แล้วคัดลอกไปวางได้ทันที โดยไม่ต้องบันทึกไฟล์ก่อน
 
@@ -6,10 +6,10 @@
 
 | ไฟล์ | เหมาะสำหรับ |
 | --- | --- |
-| `iCapture-Setup-1.0.9-Windows-x64.exe` | Windows 64-bit: ตัวติดตั้ง พร้อมไอคอน Desktop / Start Menu |
-| `iCapture-Portable-1.0.9-Windows-x64.exe` | Windows 64-bit: เปิดใช้ได้โดยไม่ต้องติดตั้ง |
-| `iCapture-1.0.9-macOS-arm64.dmg` | Mac ชิป Apple Silicon (M1, M2, M3 และรุ่นใหม่กว่า) |
-| `iCapture-1.0.9-macOS-x64.dmg` | Mac ชิป Intel |
+| `iCapture-Setup-1.0.10-Windows-x64.exe` | Windows 64-bit: ตัวติดตั้ง พร้อมไอคอน Desktop / Start Menu |
+| `iCapture-Portable-1.0.10-Windows-x64.exe` | Windows 64-bit: เปิดใช้ได้โดยไม่ต้องติดตั้ง |
+| `iCapture-1.0.10-macOS-arm64.dmg` | Mac ชิป Apple Silicon (M1, M2, M3 และรุ่นใหม่กว่า) |
+| `iCapture-1.0.10-macOS-x64.dmg` | Mac ชิป Intel |
 | `SHA256SUMS.txt` | ค่า SHA-256 สำหรับตรวจสอบไฟล์ดาวน์โหลด |
 
 Windows: เปิด Setup แล้วทำตามหน้าจอ หรือเปิด Portable ได้เลย
@@ -20,7 +20,15 @@ Mac: เปิด DMG แล้วลาก iCapture ไปไว้ใน Appli
 
 ## ความสามารถ
 
-### ใหม่ใน 1.0.9
+### ใหม่ใน 1.0.10
+
+- ตรวจรุ่นใหม่อัตโนมัติหลังเปิดแอปและทุก 6 ชั่วโมง พร้อมแถบแจ้งในแอปและรายการใน Tray / Menu Bar
+- เปิด **ตั้งค่า → อัปเดต** เพื่อตรวจเอง ดาวน์โหลดตัวติดตั้งที่ตรงกับระบบ หรือปิดการตรวจอัตโนมัติได้ ไม่ติดตั้งเอง
+- Windows แจ้งผ่านระบบขณะซ่อนแอปเมื่อระบบอนุญาต ส่วน Mac แจ้งในแอปและเครื่องหมาย ↑ บน Menu Bar
+- **รุ่น 1.0.9 และก่อนหน้าต้องติดตั้ง 1.0.10 ด้วยตนเองหนึ่งครั้งก่อน** จึงจะรับการแจ้งรุ่นถัดไปได้
+- อัปเดต GIF 44 วินาที แสดงการตั้งคีย์ลัดจากหน้าแต่งภาพและเมนู Tray โดยยังเก็บภาพและรอยวาดไว้ครบ
+
+### คีย์ลัดและการแต่งภาพ
 
 - เปิด **ตั้งค่า** จากมุมบนขวาของหน้าแต่งภาพ หรือจากเมนู **ตั้งค่า / เปลี่ยนคีย์ลัด…** ใน Tray / Menu Bar ได้ทันที โดยไม่ต้องปิดแอปและไม่เสียภาพที่กำลังแต่ง
 - ตั้งคีย์ลัดได้ทั้งกดบันทึกชุดปุ่มและเลือก modifier / ปุ่มหลักเอง รองรับ F1–F24, Print Screen แบบปุ่มเดียว, Win/⌘, ปุ่มลูกศร เครื่องหมาย และ Numpad
@@ -41,6 +49,6 @@ Mac: เปิด DMG แล้วลาก iCapture ไปไว้ใน Appli
 
 ## GIF สาธิตการใช้งาน
 
-![จำลองการแคป แต่งภาพ และคัดลอกไปวางด้วย iCapture](https://raw.githubusercontent.com/phanupongm/icapture/main/docs/media/icapture-demo.gif)
+![จำลองการแคป แต่งภาพ และคัดลอกไปวางด้วย iCapture](https://raw.githubusercontent.com/phanupongm/icapture/v1.0.10/docs/media/icapture-demo.gif)
 
-[ดาวน์โหลด GIF](https://github.com/phanupongm/icapture/releases/download/v1.0.7/icapture-demo.gif) · ประมาณ 25 วินาที ใช้หน้าตาแอปจริงและข้อมูลสมมติ ไม่มีการส่งข้อความจริง
+[ดาวน์โหลด GIF](https://github.com/phanupongm/icapture/releases/download/v1.0.10/icapture-demo.gif) · ประมาณ 44 วินาที ตั้งคีย์ลัดจากหน้าแต่งภาพและ Tray จำลอง ใช้หน้าตาแอปจริงและข้อมูลสมมติ ไม่มีการส่งข้อความจริง

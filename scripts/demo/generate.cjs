@@ -5,6 +5,8 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const {GIFEncoder,quantize,applyPalette}=require('gifenc');
 const {cropBounds}=require('../../src/geometry.cjs');
+const {buildTrayMenu}=require('../../src/tray-menu.cjs');
+const {shortcutLabel}=require('../../src/shortcuts.cjs');
 const root=path.resolve(__dirname,'../..');
 const framesDir=path.join(root,'.test-artifacts/demo-frames');
 const outputDir=path.join(root,'docs/media');
@@ -12,7 +14,16 @@ const width=960,height=686;
 let win,screenImage,selection,copiedImage,captureRequested=false;
 let cursor={x:840,y:670},frames=[];
 app.setPath('userData',path.join(app.getPath('temp'),'icapture-gif-demo'));
-ipcMain.handle('info',()=>({platform:'win32',shortcutReady:true,shortcut:'Control+Alt+Shift+S',shortcutLabel:'Ctrl + Alt + Shift + S'}));
+let demoShortcut='Control+Alt+Shift+S';
+const info=()=>({platform:'win32',shortcutReady:Boolean(demoShortcut),shortcut:demoShortcut,shortcutLabel:shortcutLabel(demoShortcut,'win32')});
+const demoUpdate={status:'current',currentVersion:require('../../package.json').version,autoCheckUpdates:true};
+ipcMain.handle('info',info);
+ipcMain.handle('set-shortcut',(_,value)=>{demoShortcut=value;return info();});
+ipcMain.handle('shortcut-recording',info);
+ipcMain.handle('update-state',()=>demoUpdate);
+ipcMain.handle('check-updates',()=>demoUpdate);
+ipcMain.handle('auto-update-check',(_,value)=>({...demoUpdate,autoCheckUpdates:value}));
+ipcMain.handle('open-update',()=>false);
 ipcMain.handle('capture',()=>{captureRequested=true;});
 ipcMain.handle('overlay',()=>({image:screenImage.toDataURL(),size:screenImage.getSize()}));
 ipcMain.handle('selection',(_,rect)=>{selection=rect;});
@@ -55,6 +66,16 @@ async function center(selector) { return js(`(()=>{const b=document.querySelecto
 async function click(selector) {
   await moveTo(await center(selector),5);await pointer(cursor,true);await frame(130);
   await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await pointer(cursor);await frame(350);
+}
+async function settingsChrome(open) {
+  await js(`(()=>{const parent=${open?"document.querySelector('#settings-dialog')":"document.body"};for(const id of ['demo-caption','demo-pointer'])parent.append(document.getElementById(id));})()`);
+}
+async function waitSettings() {
+  await js(`(async()=>{for(let i=0;i<100;i++){if(settingsDialog.open&&!settingsLoading&&!settingsBusy)return;await new Promise(r=>setTimeout(r,25));}throw Error('Demo settings not ready');})()`);
+}
+async function saveSettings() {
+  await click('#hotkey-apply');await waitSettings();await frame(1100);
+  await click('#settings-close');await settingsChrome(false);await frame(550);
 }
 async function pointOnImage(point) { return js(`(()=>{const c=document.querySelector('#editor-canvas'),b=c.getBoundingClientRect();return{x:b.left+${point.x}*b.width/c.width,y:b.top+${point.y}*b.height/c.height};})()`); }
 async function drag(selector,points) {
@@ -112,11 +133,26 @@ async function run(){
   await caption('5','เบลอข้อมูลที่ไม่ต้องการเปิดเผย');await click('[data-tool="blur"]');
   const secret=targets['private-data'];await imageDrag({x:secret.x-6,y:secret.y-4},{x:secret.x+secret.width+6,y:secret.y+secret.height+4});
   await js(`setTool('select');selectItem(null)`);await frame(700);
-  await caption('6','แต่งเสร็จแล้ว คัดลอกภาพพร้อมรอยวาด','Ctrl + C');await moveTo(await center('#copy'));await frame(1000);
+  const editorBefore=await js('JSON.stringify(editorDocument.items)');
+  await caption('6','ตั้งค่าคีย์ลัดจากหน้าแต่งภาพ');await click('#open-settings');await waitSettings();await settingsChrome(true);
+  await frame(1200);await click('[data-shortcut="F8"]');await frame(900);await saveSettings();
+  if(demoShortcut!=='F8')throw Error('Editor shortcut demo failed');
+  await caption('7','คลิกขวาที่ไอคอน Tray → ตั้งค่า / เปลี่ยนคีย์ลัด');
+  const trayMenu=buildTrayMenu({shortcut:demoShortcut,shortcutReady:true,startCapture:()=>{},showMain:()=>{},showSettings:tab=>win.webContents.send('open-settings',tab),checkUpdates:()=>{},quit:()=>{}});
+  const labels=trayMenu.filter(i=>i.label).map(i=>({id:i.id||'quit',label:i.label}));
+  await js(`(()=>{const taskbar=document.createElement('div');taskbar.id='demo-taskbar';taskbar.innerHTML='<span>System Tray · จำลอง</span><button id="demo-tray-icon" title="iCapture">▣</button><div id="demo-tray-menu" hidden></div>';document.body.append(taskbar);const menu=taskbar.querySelector('#demo-tray-menu');for(const item of ${JSON.stringify(labels)}){const b=document.createElement('button');b.textContent=item.label;b.id='demo-menu-'+item.id;menu.append(b);}document.querySelector('#demo-tray-icon').onclick=()=>menu.hidden=false;})()`);
+  await frame(1000);await click('#demo-tray-icon');await frame(1200);
+  await moveTo(await center('#demo-menu-settings'));await pointer(cursor,true);await frame(250);
+  trayMenu.find(i=>i.id==='settings').click();await js(`document.querySelector('#demo-taskbar').remove()`);await waitSettings();await settingsChrome(true);await frame(1100);
+  await click('#mod-control');await click('#mod-alt');
+  await moveTo(await center('#hotkey-key'));await js(`(()=>{const key=document.querySelector('#hotkey-key');key.value='F9';key.dispatchEvent(new Event('change'));})()`);await frame(1100);await saveSettings();
+  if(demoShortcut!=='Control+Alt+F9'||editorBefore!==await js('JSON.stringify(editorDocument.items)'))throw Error('Tray shortcut demo lost editor state');
+  await caption('8','คีย์ลัดใหม่ใช้ได้ทันที • ภาพที่แต่งยังอยู่ครบ');await frame(1300);
+  await caption('9','แต่งเสร็จแล้ว คัดลอกภาพพร้อมรอยวาด','Ctrl + C');await moveTo(await center('#copy'));await frame(1000);
   await pointer(cursor,true);await js(`(()=>{const c=document.querySelector('#editor-canvas');c.focus();c.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyC',key:'c',ctrlKey:true,bubbles:true,cancelable:true}));})()`);
   for(let i=0;i<100&&!copiedImage;i++)await settle();if(!copiedImage)throw Error('Edited image was not copied');
   await frame(300);
-  await win.loadFile(path.join(__dirname,'chat.html'));await chrome();await caption('7','วางในแชต เอกสาร หรือแอปที่ต้องการ','Ctrl + V');
+  await win.loadFile(path.join(__dirname,'chat.html'));await chrome();await caption('10','วางในแชต เอกสาร หรือแอปที่ต้องการ','Ctrl + V');
   await pointer({x:1000,y:690});await frame(1000);await moveTo({x:350,y:510});await frame(400);
   await js(`(()=>{const image=document.querySelector('#pasted');image.src=${JSON.stringify(copiedImage)};image.hidden=false;document.querySelector('#paste-placeholder').hidden=true;document.querySelector('#ready').hidden=false;})()`);await frame(2000);
   await caption('✓','จับภาพ → แต่ง → คัดลอก → วางได้เลย');await pointer({x:1050,y:700});await frame(2000);

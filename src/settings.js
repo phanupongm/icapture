@@ -84,7 +84,17 @@ settingsEl('#hotkey-input').addEventListener('keydown',recordShortcut);
 settingsEl('#hotkey-input').addEventListener('keyup',event=>{if(event.code==='PrintScreen'||event.key==='PrintScreen')recordShortcut(event);});
 window.addEventListener('blur',stopShortcutRecording);
 window.addEventListener('focus',()=>{if(settingsDialog.open&&document.activeElement===settingsEl('#hotkey-input'))startShortcutRecording();});
-async function openSettings() {
+function setSettingsTab(tab) {
+  tab=tab==='updates'?'updates':'shortcuts';
+  stopShortcutRecording();
+  settingsEl('#shortcut-panel').hidden=tab!=='shortcuts';
+  settingsEl('.settings-actions').hidden=tab!=='shortcuts';
+  settingsEl('#update-panel').hidden=tab!=='updates';
+  settingsDialog.querySelectorAll('[data-settings-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.settingsTab===tab)));
+}
+settingsDialog.querySelectorAll('[data-settings-tab]').forEach(b=>b.addEventListener('click',()=>setSettingsTab(b.dataset.settingsTab)));
+async function openSettings(tab='shortcuts') {
+  setSettingsTab(tab);
   if(settingsDialog.open)return;
   if(typeof cancelDrawing==='function')cancelDrawing();
   if(typeof finishPan==='function')finishPan();
@@ -92,12 +102,12 @@ async function openSettings() {
   const generation=++settingsGeneration;
   settingsDialog.showModal();
   settingsLoading=true;
-  settingsDialog.querySelectorAll('input,select,[data-shortcut]').forEach(control=>control.disabled=true);
+  settingsDialog.querySelectorAll('.settings-content input,.settings-content select,[data-shortcut]').forEach(control=>control.disabled=true);
   settingsEl('#hotkey-apply').disabled=settingsEl('#hotkey-off').disabled=true;
   shortcutFeedback('กำลังอ่านการตั้งค่า…');
   try{const info=await window.icapture.info();if(settingsDialog.open&&generation===settingsGeneration)showShortcut(info);}
   catch(error){shortcutFeedback(error.message,true);}
-  finally{if(generation===settingsGeneration){settingsLoading=false;settingsDialog.querySelectorAll('input,select,[data-shortcut]').forEach(control=>control.disabled=false);}}
+  finally{if(generation===settingsGeneration){settingsLoading=false;settingsDialog.querySelectorAll('.settings-content input,.settings-content select,[data-shortcut]').forEach(control=>control.disabled=false);}}
 }
 function closeSettings(){if(settingsDialog.open)settingsDialog.close();}
 settingsEl('#open-settings').addEventListener('click',openSettings);
@@ -114,12 +124,12 @@ window.icapture.onCloseSettings(closeSettings);
 async function saveShortcut(value) {
   if(settingsBusy)return;
   settingsBusy=true;
-  settingsDialog.querySelectorAll('input,select,[data-shortcut]').forEach(control=>control.disabled=true);
+  settingsDialog.querySelectorAll('.settings-content input,.settings-content select,[data-shortcut]').forEach(control=>control.disabled=true);
   settingsEl('#hotkey-apply').disabled=settingsEl('#hotkey-off').disabled=true;
   await stopShortcutRecording();
   try{showShortcut(await window.icapture.setShortcut(value));status(value?'เปลี่ยนปุ่มลัดแล้ว ใช้ได้ทันที':'ปิดปุ่มลัดแล้ว');}
   catch(error){shortcutFeedback(error.message.replace(/^Error invoking remote method '[^']+': Error: /,''),true);settingsEl('#hotkey-apply').disabled=!draftShortcut;settingsEl('#hotkey-off').disabled=!currentShortcut;}
-  finally{settingsBusy=false;settingsDialog.querySelectorAll('input,select,[data-shortcut]').forEach(control=>control.disabled=false);}
+  finally{settingsBusy=false;settingsDialog.querySelectorAll('.settings-content input,.settings-content select,[data-shortcut]').forEach(control=>control.disabled=false);}
 }
 settingsEl('#hotkey-apply').addEventListener('click',()=>{if(draftShortcut)saveShortcut(draftShortcut);});
 settingsEl('#hotkey-off').addEventListener('click',()=>saveShortcut(null));

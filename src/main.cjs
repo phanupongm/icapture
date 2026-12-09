@@ -1,8 +1,12 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, screen, clipboard, dialog, globalShortcut, Tray, Menu, nativeImage, systemPreferences, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, screen, clipboard, dialog, globalShortcut, Tray, Menu, nativeImage, systemPreferences, shell, net, Notification } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { cropBounds } = require('./geometry.cjs');
 const { DEFAULT_SHORTCUT, validateShortcut, shortcutLabel, changeShortcut } = require('./shortcuts.cjs');
+const { createSettingsStore } = require('./settings-store.cjs');
+const { createUpdateController, CHECK_INTERVAL } = require('./updates.cjs');
+const { buildTrayMenu } = require('./tray-menu.cjs');
+let settingsStore, updates;
 let shortcut = DEFAULT_SHORTCUT;
 let updatingShortcut = false;
 let shortcutRecording = false;
@@ -70,21 +74,34 @@ async function startCapture() {
 function requireMain(event) { if (event.sender !== mainWindow.webContents) throw new Error('Unauthorized window'); }
 function shortcutInfo() { return { platform: process.platform, shortcutReady, shortcut, recording: shortcutRecording, shortcutLabel: shortcutLabel(shortcut, process.platform) }; }
 function stopShortcutRecording() { shortcutRecording=false; globalShortcut.setSuspended(false); }
-function showSettings() {
+function showSettings(tab='shortcuts') {
   if(capturing) clearOverlays();
   showMain();
-  const open=()=>mainWindow.webContents.send('open-settings');
+  const open=()=>mainWindow.webContents.send('open-settings',tab);
   if(mainWindow.webContents.isLoadingMainFrame())mainWindow.webContents.once('did-finish-load',open);else open();
 }
 function trayMenuTemplate() {
-  return [
-    { id: 'capture', label: 'จับภาพหน้าจอ', ...(shortcutReady ? { accelerator: shortcut, registerAccelerator:false } : {}), click: startCapture },
-    { id: 'preview', label: 'ดูภาพ / บันทึกภาพ', click: showMain },
-    { id: 'settings', label: 'ตั้งค่า / เปลี่ยนคีย์ลัด…', click: showSettings }, { type: 'separator' },
-    { label: 'ออกจาก iCapture', click: () => app.quit() }
-  ];
+  return buildTrayMenu({shortcut,shortcutReady,startCapture,showMain,showSettings,updateState:updates?.getState(),checkUpdates:()=>{showSettings('updates');updates.check({manual:true});},quit:()=>app.quit()});
 }
-function refreshTray() { tray?.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate())); }
+function refreshTray() {
+  tray?.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate()));
+  if(updates?.getState().status==='available') {
+    tray?.setToolTip(`iCapture • มีเวอร์ชัน ${updates.getState().latestVersion} ใหม่`);
+    if(process.platform==='darwin')tray?.setTitle('↑');
+  }else{tray?.setToolTip('iCapture');if(process.platform==='darwin')tray?.setTitle('');}
+}
+ipcMain.handle('update-state',event=>{requireMain(event);return updates.getState();});
+ipcMain.handle('check-updates',event=>{requireMain(event);return updates.check({manual:true});});
+ipcMain.handle('auto-update-check',(event,enabled)=>{requireMain(event);return updates.setAutoCheck(enabled);});
+ipcMain.handle('open-update',async(event,target)=>{
+  requireMain(event);
+  const state=updates.getState();
+  if(state.status!=='available')return false;
+  const url=target==='download'?state.downloadUrl:target==='release'?state.releaseUrl:null;
+  if(!url)return false;
+  if(!smoke)await shell.openExternal(url);
+  return true;
+});
 ipcMain.handle('info', (event) => { requireMain(event); return shortcutInfo(); });
 ipcMain.handle('shortcut-recording',(event,active)=>{
   requireMain(event); if(typeof active!=='boolean')throw new Error('Invalid recording state');
@@ -101,10 +118,7 @@ ipcMain.handle('set-shortcut', async (event, next) => {
     globalShortcut.setSuspended(false);
     await changeShortcut(shortcut, canonicalNext, globalShortcut, async value => {
       if (smoke) return;
-      const destination = path.join(app.getPath('userData'), 'settings.json');
-      await fs.mkdir(path.dirname(destination), { recursive: true });
-      await fs.writeFile(`${destination}.tmp`, JSON.stringify({ shortcut: value }), 'utf8');
-      await fs.rename(`${destination}.tmp`, destination);
+      await settingsStore.update({shortcut:value});
     }, startCapture);
     shortcut = canonicalNext;
     shortcutReady = Boolean(shortcut && globalShortcut.isRegistered(shortcut));
@@ -188,10 +202,22 @@ if (!app.requestSingleInstanceLock()) { if (smoke) app.exit(1); else app.quit();
 else {
   app.on('second-instance', showMain);
   app.whenReady().then(async () => {
+    settingsStore=createSettingsStore(path.join(app.getPath('userData'),'settings.json'));
+    const saved=smoke?{}:await settingsStore.read();
     if (!smoke) {
-      try { shortcut = validateShortcut(JSON.parse(await fs.readFile(path.join(app.getPath('userData'), 'settings.json'), 'utf8')).shortcut); }
+      try { shortcut = validateShortcut(saved.shortcut); }
       catch { shortcut = DEFAULT_SHORTCUT; }
     }
+    updates=createUpdateController({currentVersion:app.getVersion(),platform:process.platform,arch:process.arch,autoCheckUpdates:saved.autoCheckUpdates!==false,
+      fetcher:smoke?async()=>new Response(JSON.stringify({tag_name:'v99.0.0',assets:[]})):(url,options)=>net.fetch(url,options),
+      persist:smoke?async()=>{}:patch=>settingsStore.update(patch),
+      onState:state=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('update-state',state);refreshTray();},
+      onAvailable:state=>{
+        if(smoke||capturing||mainWindow?.isVisible()||process.platform!=='win32'||!Notification.isSupported())return;
+        try{const notice=new Notification({title:'iCapture มีอัปเดตใหม่',body:`เวอร์ชัน ${state.latestVersion} พร้อมดาวน์โหลด คลิกเพื่อดูรายละเอียด`});notice.on('click',()=>showSettings('updates'));notice.show();}catch{/* The in-app banner and Tray remain available. */}
+      }
+    });
+    if(process.platform==='win32')app.setAppUserModelId('com.icapture.desktop');
     mainWindow = new BrowserWindow({ width: 1120, height: 800, minWidth: 760, minHeight: 600, show: false, title: 'iCapture', backgroundColor: '#f5f7f8', autoHideMenuBar: true, webPreferences });
     secureWindow(mainWindow);
     mainWindow.on('close', event => { if (!quitting) { event.preventDefault(); stopShortcutRecording(); mainWindow.hide(); } });
@@ -295,10 +321,15 @@ else {
           await fs.writeFile(path.join(__dirname,'..','.test-artifacts','settings.png'),(await mainWindow.webContents.capturePage()).toPNG());
           await mainWindow.webContents.executeJavaScript('closeSettings()');
         }
-        console.log('SMOKE PASS: editor and Tray settings, flexible shortcuts, recorder pause/resume, immediate registration, unchanged editor state, drawing, zoom/pan, copy-and-hide');
+        await require('./updates-smoke.cjs')(mainWindow,()=>Menu.buildFromTemplate(trayMenuTemplate()).getMenuItemById('updates').click());
+        console.log('SMOKE PASS: editor and Tray settings, update notifications/preferences, flexible shortcuts, recorder pause/resume, immediate registration, unchanged editor state, drawing, zoom/pan, copy-and-hide');
         clearOverlays(); app.exit(0);
       } catch (error) { console.error(error); app.exit(1); }
-    } else showMain();
+    } else {
+      showMain();
+      setTimeout(()=>updates.check(),8000).unref();
+      setInterval(()=>updates.check(),CHECK_INTERVAL).unref();
+    }
   }).catch(error => { console.error(error); app.exit(1); });
   app.on('activate', showMain);
   app.on('before-quit', () => { quitting = true; clearOverlays(); });

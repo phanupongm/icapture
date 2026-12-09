@@ -71,7 +71,9 @@ jobs:
           pattern: iCapture-*
           path: release-assets
           merge-multiple: true
-      - name: Verify all four installers and generate SHA-256 checksums
+      - name: Include updated usage GIF
+        run: cp docs/media/icapture-demo.gif release-assets/
+      - name: Verify four installers and demo GIF and generate SHA-256 checksums
         run: node scripts/verify-release.cjs release-assets
       - name: Publish complete GitHub Release
         shell: bash
