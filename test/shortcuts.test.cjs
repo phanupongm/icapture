@@ -55,3 +55,11 @@ test('reselecting a registered shortcut does not release its registration',async
   await changeShortcut('Control+Alt+A','ctrl+alt+a',r,async value=>{saved=value;},()=>{});
   assert.equal(saved,'Control+Alt+A');assert.deepEqual([...r.registered],['Control+Alt+A']);
 });
+test('platform aliases resolve to the same registration without a false conflict',async()=>{
+  const primary=process.platform==='darwin'?'Command':'Control';
+  const native=`${primary}+Alt+F24`;
+  let registrations=0,saved;
+  const r={isRegistered:key=>key===native,register:()=>{registrations++;return false;},unregister:()=>{throw Error('Existing shortcut should stay registered');}};
+  await changeShortcut('CommandOrControl+Alt+F24',native,r,async value=>{saved=value;},()=>{});
+  assert.equal(registrations,0);assert.equal(saved,native);
+});

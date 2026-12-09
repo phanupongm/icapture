@@ -13,6 +13,8 @@ async function initial(win,{globalShortcut,openFromTray}){
   if(await run(win,`document.querySelector('#hotkey-input').value`)!=='Ctrl + Alt + Shift + F24')throw Error('Shortcut recorder failed');
   await save(win);
   if(!globalShortcut.isRegistered('Control+Alt+Shift+F24'))throw Error('Shortcut not registered immediately');
+  await run(win,`setShortcutDraft('CommandOrControl+Alt+Shift+F24')`);await save(win);
+  if(!globalShortcut.isRegistered('Control+Alt+Shift+F24'))throw Error('Reselecting shortcut through an alias released its registration');
   await run(win,`(()=>{document.querySelectorAll('.modifier-options input').forEach(i=>i.checked=false);const key=document.querySelector('#hotkey-key');key.value='F24';key.dispatchEvent(new Event('change'));})()`);
   await save(win);
   if(!globalShortcut.isRegistered('F24')||globalShortcut.isRegistered('Control+Alt+Shift+F24'))throw Error('Standalone F24 did not replace old shortcut');
