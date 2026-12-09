@@ -1,6 +1,6 @@
 {
   "name": "icapture",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "จับภาพ เลือกพื้นที่ คัดลอกและบันทึกบน Windows และ macOS",
   "main": "src/main.cjs",
   "author": "iCapture",

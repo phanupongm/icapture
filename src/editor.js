@@ -81,7 +81,7 @@ for(const type of ['pointerup','pointercancel']) previewElement.addEventListener
 },{capture:true});
 previewElement.addEventListener('lostpointercapture',event=>{ if(event.target===previewElement && editorPan?.pointerId===event.pointerId) finishPan(); });
 window.addEventListener('keydown',event=>{
-  if(!editorBase || event.code!=='Space' || event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+  if(document.querySelector('#settings-dialog')?.open || !editorBase || event.code!=='Space' || event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
   event.preventDefault(); spaceHeld=true; panCursor();
 });
 window.addEventListener('keyup',event=>{ if(event.code==='Space') { spaceHeld=false; finishPan(); } });
@@ -277,7 +277,7 @@ document.querySelector('#redo').addEventListener('click',() => { cancelDrawing()
 document.querySelector('#clear-drawing').addEventListener('click',() => { cancelDrawing(); editorDocument.clear(); selectedId=null; renderEditor(); });
 document.querySelector('#new-capture').addEventListener('click',() => document.querySelector('#capture').click());
 window.addEventListener('keydown',event => {
-  if (!editorBase || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+  if (document.querySelector('#settings-dialog')?.open || !editorBase || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
   if (event.key === 'Escape') { cancelDrawing(); selectItem(null); }
   if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); deleteSelection(); }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {

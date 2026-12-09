@@ -5,6 +5,7 @@ const { cropBounds } = require('./geometry.cjs');
 const { DEFAULT_SHORTCUT, validateShortcut, shortcutLabel, changeShortcut } = require('./shortcuts.cjs');
 let shortcut = DEFAULT_SHORTCUT;
 let updatingShortcut = false;
+let shortcutRecording = false;
 const smoke = process.argv.includes('--smoke-test');
 let mainWindow, tray, lastImage, quitting = false, capturing = false, shortcutReady = false;
 let overlays = new Map();
@@ -28,6 +29,8 @@ function clearOverlays() {
 function cancelCapture() { clearOverlays(); showMain(); }
 async function startCapture() {
   if (capturing) return;
+  stopShortcutRecording();
+  mainWindow.webContents.send('close-settings');
   capturing = true;
   const sequence = ++captureSequence;
   try {
@@ -65,32 +68,49 @@ async function startCapture() {
   } catch (error) { if (sequence === captureSequence) { clearOverlays(); report(error); } }
 }
 function requireMain(event) { if (event.sender !== mainWindow.webContents) throw new Error('Unauthorized window'); }
-function shortcutInfo() { return { platform: process.platform, shortcutReady, shortcut, shortcutLabel: shortcutLabel(shortcut, process.platform) }; }
-function refreshTray() {
-  tray?.setContextMenu(Menu.buildFromTemplate([
-    { label: 'จับภาพหน้าจอ', ...(shortcutReady ? { accelerator: shortcut } : {}), click: startCapture },
-    { label: 'ดูภาพ / บันทึกภาพ / ตั้งปุ่มลัด', click: showMain }, { type: 'separator' },
-    { label: 'ออกจาก iCapture', click: () => app.quit() }
-  ]));
+function shortcutInfo() { return { platform: process.platform, shortcutReady, shortcut, recording: shortcutRecording, shortcutLabel: shortcutLabel(shortcut, process.platform) }; }
+function stopShortcutRecording() { shortcutRecording=false; globalShortcut.setSuspended(false); }
+function showSettings() {
+  if(capturing) clearOverlays();
+  showMain();
+  const open=()=>mainWindow.webContents.send('open-settings');
+  if(mainWindow.webContents.isLoadingMainFrame())mainWindow.webContents.once('did-finish-load',open);else open();
 }
+function trayMenuTemplate() {
+  return [
+    { id: 'capture', label: 'จับภาพหน้าจอ', ...(shortcutReady ? { accelerator: shortcut, registerAccelerator:false } : {}), click: startCapture },
+    { id: 'preview', label: 'ดูภาพ / บันทึกภาพ', click: showMain },
+    { id: 'settings', label: 'ตั้งค่า / เปลี่ยนคีย์ลัด…', click: showSettings }, { type: 'separator' },
+    { label: 'ออกจาก iCapture', click: () => app.quit() }
+  ];
+}
+function refreshTray() { tray?.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate())); }
 ipcMain.handle('info', (event) => { requireMain(event); return shortcutInfo(); });
+ipcMain.handle('shortcut-recording',(event,active)=>{
+  requireMain(event); if(typeof active!=='boolean')throw new Error('Invalid recording state');
+  shortcutRecording=active;
+  if(!updatingShortcut)globalShortcut.setSuspended(active);
+  return shortcutInfo();
+});
 ipcMain.handle('set-shortcut', async (event, next) => {
   requireMain(event);
   if (updatingShortcut) throw new Error('กำลังเปลี่ยนปุ่มลัด กรุณารอสักครู่');
   updatingShortcut = true;
   try {
-    await changeShortcut(shortcut, next, globalShortcut, async value => {
+    const canonicalNext=validateShortcut(next);
+    globalShortcut.setSuspended(false);
+    await changeShortcut(shortcut, canonicalNext, globalShortcut, async value => {
       if (smoke) return;
       const destination = path.join(app.getPath('userData'), 'settings.json');
       await fs.mkdir(path.dirname(destination), { recursive: true });
       await fs.writeFile(`${destination}.tmp`, JSON.stringify({ shortcut: value }), 'utf8');
       await fs.rename(`${destination}.tmp`, destination);
     }, startCapture);
-    shortcut = next;
+    shortcut = canonicalNext;
     shortcutReady = Boolean(shortcut && globalShortcut.isRegistered(shortcut));
     refreshTray();
     return shortcutInfo();
-  } finally { updatingShortcut = false; }
+  } finally { updatingShortcut = false; globalShortcut.setSuspended(shortcutRecording); }
 });
 ipcMain.handle('capture', (event) => { requireMain(event); return startCapture(); });
 ipcMain.handle('overlay', (event) => {
@@ -174,7 +194,9 @@ else {
     }
     mainWindow = new BrowserWindow({ width: 1120, height: 800, minWidth: 760, minHeight: 600, show: false, title: 'iCapture', backgroundColor: '#f5f7f8', autoHideMenuBar: true, webPreferences });
     secureWindow(mainWindow);
-    mainWindow.on('close', event => { if (!quitting) { event.preventDefault(); mainWindow.hide(); } });
+    mainWindow.on('close', event => { if (!quitting) { event.preventDefault(); stopShortcutRecording(); mainWindow.hide(); } });
+    mainWindow.on('blur', stopShortcutRecording);
+    mainWindow.webContents.on('did-start-loading',stopShortcutRecording);
     if (!smoke) {
       tray = new Tray(trayIcon());
       tray.setToolTip('iCapture');
@@ -187,23 +209,9 @@ else {
       try {
         const ready = await mainWindow.webContents.executeJavaScript('Boolean(document.querySelector("#capture") && window.icapture)');
         if (!ready) throw new Error('Main UI failed');
-        const shortcutUi = await mainWindow.webContents.executeJavaScript(`(async () => {
-          const input = document.querySelector('#hotkey-input');
-          input.dispatchEvent(new KeyboardEvent('keydown', { code: 'F24', key: 'F24', ctrlKey: true, altKey: true, shiftKey: true, bubbles: true }));
-          if (input.value !== 'Ctrl + Alt + Shift + F24') throw new Error('Shortcut recorder failed');
-          document.querySelector('#hotkey-apply').click();
-          const wait = async condition => {
-            for (let i = 0; i < 100; i++) { if (condition()) return; await new Promise(resolve => setTimeout(resolve, 30)); }
-            throw new Error(document.querySelector('#hotkey-feedback').textContent || 'Shortcut UI timeout');
-          };
-          await wait(() => document.querySelector('#shortcut').textContent.includes('F24'));
-          const enabled = await window.icapture.info();
-          if (!enabled.shortcutReady) throw new Error('Shortcut registration failed');
-          document.querySelector('#hotkey-off').click();
-          await wait(() => document.querySelector('#shortcut').textContent === 'ปิดปุ่มลัด');
-          return (await window.icapture.info()).shortcut === null;
-        })()`);
-        if (!shortcutUi || globalShortcut.isRegistered('Control+Alt+Shift+F24')) throw new Error('Shortcut disable failed');
+        const settingsTestOptions={globalShortcut,openFromTray:()=>Menu.buildFromTemplate(trayMenuTemplate()).getMenuItemById('settings').click()};
+        showMain();
+        await require('./settings-smoke.cjs').initial(mainWindow,settingsTestOptions);
         await startCapture();
         if (!overlays.size) throw new Error('No capture overlays');
         for (const { win, image } of overlays.values()) {
@@ -234,6 +242,8 @@ else {
           lastImage = nativeImage.createFromDataURL(url); imageRevision++;
           mainWindow.webContents.send('image', { url, ...lastImage.getSize(), id: imageRevision });
         });
+        await require('./settings-smoke.cjs').editor(mainWindow,settingsTestOptions);
+        mainWindow.hide();
         const exported = exportImage({ url: annotated, id: imageRevision });
         const rgba = exported.toBitmap();
         const offset = (60 * 640 + 100) * 4;
@@ -279,8 +289,13 @@ else {
           await fs.mkdir(path.join(__dirname, '..', '.test-artifacts'), { recursive: true });
           const preview = await mainWindow.webContents.capturePage();
           await fs.writeFile(path.join(__dirname, '..', '.test-artifacts', 'app.png'), preview.toPNG());
+          showSettings();
+          await mainWindow.webContents.executeJavaScript(`(async()=>{for(let i=0;i<100&&(!settingsDialog.open||settingsLoading);i++)await new Promise(r=>setTimeout(r,20));document.querySelector('[data-shortcut="PrintScreen"]').click();})()`);
+          await new Promise(resolve=>setTimeout(resolve,150));
+          await fs.writeFile(path.join(__dirname,'..','.test-artifacts','settings.png'),(await mainWindow.webContents.capturePage()).toPNG());
+          await mainWindow.webContents.executeJavaScript('closeSettings()');
         }
-        console.log('SMOKE PASS: freehand marker size/color/opacity, continuous strokes, single-stroke retrace, marker move/resize/delete/undo, rectangular highlight, object editing, blur, zoom/pan, full-size export, native copy-and-hide');
+        console.log('SMOKE PASS: editor and Tray settings, flexible shortcuts, recorder pause/resume, immediate registration, unchanged editor state, drawing, zoom/pan, copy-and-hide');
         clearOverlays(); app.exit(0);
       } catch (error) { console.error(error); app.exit(1); }
     } else showMain();
